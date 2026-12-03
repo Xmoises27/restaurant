@@ -1,0 +1,372 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API del restaurante",
+    "version": "1.0.0",
+    "description": "Consulta, registro, cambio de estado y eliminación de mesas."
+  },
+  "paths": {
+        "/api/v1/menu": {
+            "post": {
+        "tags": ["Menú"],
+        "summary": "Registrar un plato en el menú",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "unit_price"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Limonada"
+                  },
+                  "unit_price": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]{2}$",
+                    "example": "2.75"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Plato registrado." },
+          "400": { "description": "Nombre o precio inválidos." },
+          "409": { "description": "Ya existe un plato con ese nombre." }
+        }
+      },
+      "get": {
+        "tags": ["Menú"],
+        "summary": "Consultar los platos y sus precios",
+        "responses": {
+          "200": {
+            "description": "Lista de platos del menú.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "dish_id": { "type": "integer", "example": 2 },
+                      "name": { "type": "string", "example": "Pizza margarita" },
+                      "unit_price": { "type": "string", "example": "8.25" },
+                      "currency": { "type": "string", "example": "USD" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+        "/api/v1/reportes/caja": {
+      "get": {
+        "tags": ["Reportes"],
+        "summary": "Consultar el resumen de caja",
+        "description": "Muestra la cantidad de pagos y los importes cobrados en efectivo y tarjeta desde el inicio del servidor.",
+        "responses": {
+          "200": {
+            "description": "Resumen de caja en USD.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "moneda": "USD",
+                  "cantidad_pagos": 1,
+                  "por_metodo": {
+                    "efectivo": "19.25",
+                    "tarjeta": "0.00"
+                  },
+                  "total_cobrado": "19.25"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+        "/api/v1/mesas/{numero}/pedidos/{pedidoId}/pagos": {
+      "post": {
+        "tags": ["Pagos"],
+        "summary": "Registrar el pago completo de un pedido cerrado",
+        "parameters": [
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "description": "Número de mesa en el salón.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 10
+          },
+          {
+            "name": "pedidoId",
+            "in": "path",
+            "required": true,
+            "description": "Identificador del pedido.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["method"],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": ["efectivo", "tarjeta"],
+                    "example": "efectivo"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Pago registrado." },
+          "400": { "description": "Identificador o método de pago inválido." },
+          "404": { "description": "La mesa o el pedido no existen en esa combinación." },
+          "409": { "description": "El pedido sigue abierto, está vacío o ya tiene un pago." }
+        }
+      }
+    },
+        "/api/v1/mesas/{numero}/pedidos/{pedidoId}/cerrar": {
+      "patch": {
+        "tags": ["Pedidos"],
+        "summary": "Cerrar un pedido",
+        "description": "Finaliza el pedido y conserva sus detalles y su total.",
+        "parameters": [
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "description": "Número de la mesa en el salón.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 10
+          },
+          {
+            "name": "pedidoId",
+            "in": "path",
+            "required": true,
+            "description": "Identificador del pedido que se va a cerrar.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": { "description": "Pedido cerrado con su total." },
+          "400": { "description": "Número de mesa o identificador de pedido inválido." },
+          "404": { "description": "La mesa o el pedido no existen en esa combinación." }
+        }
+      }
+    },
+        "/api/v1/mesas/{numero}/pedidos/{pedidoId}/detalles": {
+      "post": {
+        "tags": ["Pedidos"],
+        "summary": "Agregar un plato a un pedido",
+        "description": "Si el plato ya está en el pedido, suma la cantidad enviada.",
+        "parameters": [
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "description": "Número de la mesa en el salón.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 10
+          },
+          {
+            "name": "pedidoId",
+            "in": "path",
+            "required": true,
+            "description": "Valor order_id recibido al abrir el pedido.",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["dish_id", "quantity"],
+                "properties": {
+                  "dish_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "1 = Hamburguesa, 2 = Pizza margarita, 3 = Ensalada mixta.",
+                    "example": 1
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Unidades que se agregarán.",
+                    "example": 2
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Pedido actualizado con sus detalles." },
+          "400": { "description": "Identificador o cantidad inválidos." },
+          "409": {"description": "El pedido esta cerrado."},
+          "404": { "description": "Mesa, pedido o plato inexistente." }
+        }
+      }
+    },
+        "/api/v1/mesas/{numero}/pedidos": {
+      "parameters": [
+        {
+          "name": "numero",
+          "in": "path",
+          "required": true,
+          "description": "Número de la mesa en el salón.",
+          "schema": { "type": "integer", "minimum": 1 },
+          "example": 10
+        }
+      ],
+      "get": {
+        "tags": ["Pedidos"],
+        "summary": "Consultar los pedidos de una mesa",
+        "responses": {
+          "200": { "description": "Lista de pedidos de la mesa." },
+          "400": { "description": "Número de mesa inválido." },
+          "404": { "description": "La mesa no existe." }
+        }
+      },
+      "post": {
+        "tags": ["Pedidos"],
+        "summary": "Abrir un pedido para una mesa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "notes": {
+                    "type": "string",
+                    "example": "Servir las bebidas primero."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Pedido abierto." },
+          "400": { "description": "Número de mesa u observación inválidos." },
+          "409": { "description": "la mesa tiene pedidos registrados"},
+          "404": { "description": "La mesa no existe." }
+        }
+      }
+    },
+    "/api/v1/estado": {
+      "get": {
+        "tags": ["Servidor"],
+        "summary": "Consultar el estado del servidor",
+        "responses": {
+          "200": { "description": "Servidor en funcionamiento." }
+        }
+      }
+    },
+    "/api/v1/mesas": {
+      "get": {
+        "tags": ["Mesas"],
+        "summary": "Ver todas las mesas",
+        "responses": {
+          "200": { "description": "Lista de mesas registradas." }
+        }
+      },
+      "post": {
+        "tags": ["Mesas"],
+        "summary": "Registrar una mesa",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number", "capacity"],
+                "properties": {
+                  "number": { "type": "integer", "minimum": 1, "example": 13 },
+                  "capacity": { "type": "integer", "minimum": 1, "example": 4 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Mesa registrada." },
+          "400": { "description": "Número o capacidad inválidos." },
+          "409": { "description": "Ya existe una mesa con ese número." }
+        }
+      }
+    },
+    "/api/v1/mesas/{numero}": {
+      "parameters": [
+        {
+          "name": "numero",
+          "in": "path",
+          "required": true,
+          "description": "Número de la mesa en el salón.",
+          "schema": { "type": "integer", "minimum": 1 },
+          "example": 13
+        }
+      ],
+      "get": {
+        "tags": ["Mesas"],
+        "summary": "Buscar una mesa por su número",
+        "responses": {
+          "200": { "description": "Mesa encontrada." },
+          "400": { "description": "Número inválido." },
+          "404": { "description": "Mesa inexistente." }
+        }
+      },
+      "patch": {
+        "tags": ["Mesas"],
+        "summary": "Cambiar el estado de una mesa",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["disponible", "ocupada"],
+                    "example": "ocupada"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Estado actualizado." },
+          "400": { "description": "Número o estado inválidos." },
+          "404": { "description": "Mesa inexistente." }
+        }
+      },
+      "delete": {
+        "tags": ["Mesas"],
+        "summary": "Eliminar una mesa",
+        "responses": {
+          "200": { "description": "Mesa eliminada." },
+          "400": { "description": "Número inválido." },
+          "404": { "description": "Mesa inexistente." }
+        }
+      }
+    }
+  }
+}
